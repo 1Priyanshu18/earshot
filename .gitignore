@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+wheels/
+
+# Data, audio, checkpoints: never committed
+data/
+runs/
+*.wav
+*.flac
+*.mp3
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Secrets
+kaggle.json
+.env
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+
+# local working notes (kept out of the public repo)
+CLAUDE.md
+PROJECT_OVERVIEW.md
+FEATURE_TRACKER.md
+DEVELOPMENT_LOG.md
+.claude/
