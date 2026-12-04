@@ -1,0 +1,24 @@
+split_seed: 20261204   # never change: it would redraw every split
+
+datasets:
+  # voice training. Official train/dev/eval -> TRAIN/VAL/TEST. ODC-By.
+  # On Kaggle attach the public copy awsaf49/asvpoof-2019-dataset (no download).
+  asvspoof2019_la: {}
+
+  # real-world voice test, never trained on. Split by speaker.
+  in_the_wild:
+    url: https://huggingface.co/datasets/mueller91/In-The-Wild/resolve/main/release_in_the_wild.zip
+    split: {VAL: 0.2, TEST: 0.8}
+
+  # real scam calls (FTC Project Point of No Entry), public domain. Split by script family.
+  robocall:
+    url: https://github.com/wspr-ncsu/robocall-audio-dataset/archive/refs/heads/main.zip
+    split: {VAL: 0.2, TEST: 0.8}
+
+  # synthetic scam/normal dialogues for intent training. Apache-2.0.
+  bothbosu:
+    url: https://huggingface.co/datasets/BothBosu/Scammer-Conversation/resolve/main/gen_conver_noIdentifier_1000.csv
+    split: {TRAIN: 0.8, VAL: 0.2}
+
+  # TODO: callcenter_en (text only, ~1,500 calls, first 180 s, VAL 0.4 / TEST 0.6).
+  # CC BY-NC: never redistributed.
