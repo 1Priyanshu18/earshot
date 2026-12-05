@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import numpy as np
@@ -96,11 +97,25 @@ def test_bothbosu(tmp_path):
     assert df["group"][0] == df["group"][2] == "bothbosu_0000"
 
 
+def test_callcenter_en(tmp_path):
+    for i in range(6):
+        words = [{"text": "hello", "start": 0, "end": 400}] if i else []  # call 0 is empty
+        f = tmp_path / "insurance" / f"call{i}_transcript.json"
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(json.dumps({"audio_duration": 300, "words": words}))
+    (tmp_path / "__MACOSX").mkdir()
+    (tmp_path / "__MACOSX" / "._call1_transcript.json").write_text("junk")
+    df = data.build_callcenter_en(tmp_path, FRAC, seed=1, n_calls=10)
+    data.check_manifest(df)
+    assert sorted(df["utt_id"]) == [f"cc_call{i}" for i in range(1, 6)]
+    assert (df["domain"] == "insurance").all()
+
+
 MANIFESTS = sorted((Path(__file__).parents[1] / "manifests").glob("*.csv"))
 
 
 @pytest.mark.parametrize("path", MANIFESTS, ids=lambda p: p.stem)
 def test_committed_manifest(path):
     df = data.read_manifest(path)
-    if path.stem in {"in_the_wild", "robocall"}:
+    if path.stem in {"in_the_wild", "robocall", "callcenter_en"}:
         assert set(df["split"]) <= {"VAL", "TEST"}, "test-only data must never be trained on"

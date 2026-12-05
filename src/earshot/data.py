@@ -1,5 +1,7 @@
 import hashlib
+import json
 import re
+import time
 import urllib.request
 import zipfile
 from itertools import accumulate
@@ -23,7 +25,14 @@ def download(url, dst):
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(dst.name + ".part")
     print(f"downloading {url}")
-    urllib.request.urlretrieve(url, tmp)
+    for attempt in range(3):  # Hugging Face's CDN sometimes drops the connection
+        try:
+            urllib.request.urlretrieve(url, tmp)
+            break
+        except OSError:
+            if attempt == 2:
+                raise
+            time.sleep(5)
     tmp.rename(dst)
     return dst
 
@@ -203,6 +212,28 @@ def build_bothbosu(root, fractions, seed):
             "row": range(len(src)),
         }
     )
+    df["split"] = assign_splits(df["group"], fractions, seed)
+    return df
+
+
+def build_callcenter_en(root, fractions, seed, n_calls):
+    # real normal calls, text only (word timestamps in ms). Each call is its own group.
+    files = sorted(f for f in Path(root).rglob("*.json") if "__MACOSX" not in f.parts)
+    picked = pd.Series(files).sample(n=min(n_calls, len(files)), random_state=seed)
+    rows = []
+    for f in sorted(picked):
+        call = json.loads(f.read_text(encoding="utf-8"))
+        if call["words"]:
+            rows.append(
+                [
+                    f"cc_{f.stem.removesuffix('_transcript')}",
+                    f.parent.name,
+                    _rel(f, root),
+                    call["audio_duration"],
+                ]
+            )
+    df = pd.DataFrame(rows, columns=["utt_id", "domain", "path", "duration_s"])
+    df = df.assign(dataset="callcenter_en", label="normal", group=df["utt_id"])
     df["split"] = assign_splits(df["group"], fractions, seed)
     return df
 

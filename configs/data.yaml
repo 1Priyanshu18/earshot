@@ -20,5 +20,11 @@ datasets:
     url: https://huggingface.co/datasets/BothBosu/Scammer-Conversation/resolve/main/gen_conver_noIdentifier_1000.csv
     split: {TRAIN: 0.8, VAL: 0.2}
 
-  # TODO: callcenter_en (text only, ~1,500 calls, first 180 s, VAL 0.4 / TEST 0.6).
-  # CC BY-NC: never redistributed.
+  # real normal calls, text only, replayed from word timestamps (first 180 s).
+  # CC BY-NC: transcripts never go into the repo or any public upload.
+  callcenter_en:
+    urls:
+      - https://huggingface.co/datasets/AIxBlock/92k-real-world-call-center-scripts-english/resolve/main/customer_service_general_inbound.zip
+      - https://huggingface.co/datasets/AIxBlock/92k-real-world-call-center-scripts-english/resolve/main/insurance_outbound.zip
+    n_calls: 1500
+    split: {VAL: 0.4, TEST: 0.6}

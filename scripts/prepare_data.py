@@ -34,9 +34,14 @@ for name in args.datasets:
 
     if "url" in ds:
         data.fetch(ds["url"], root / name)
+    for url in ds.get("urls", []):
+        data.fetch(url, root / name / Path(url).stem)
 
     if name == "asvspoof2019_la":
         df = data.build_asvspoof(root)
+    elif name == "callcenter_en":
+        df = data.build_callcenter_en(root / name, ds["split"], seed, ds["n_calls"])
+        df["path"] = name + "/" + df["path"]
     else:
         build = getattr(data, f"build_{name}")
         df = build(root / name, ds["split"], seed)
