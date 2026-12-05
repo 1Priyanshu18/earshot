@@ -11,11 +11,25 @@ dependencies = [
     "pyyaml>=6.0",
 ]
 
+[project.optional-dependencies]
+# torch is not listed: Kaggle ships its own CUDA build
+voice = ["transformers>=4.40"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
+    "torch>=2.4",
+    "transformers>=4.40",
 ]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["uv_build>=0.13.12,<0.14.0"]
@@ -25,6 +39,7 @@ build-backend = "uv_build"
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+extend-exclude = ["src/earshot/aasist.py"]  # vendored from clovaai/aasist
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]

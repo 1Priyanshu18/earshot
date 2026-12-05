@@ -1,0 +1,18 @@
+{
+  "id": "priyanshub1801/earshot-voice-models",
+  "title": "earshot-voice-models",
+  "code_file": "train_voice.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "awsaf49/asvpoof-2019-dataset"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [
+    "priyanshub1801/earshot-voice-data"
+  ]
+}

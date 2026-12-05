@@ -1,0 +1,30 @@
+seed: 20261205
+
+models:
+  # architecture settings from clovaai/aasist config/AASIST.conf and AASIST-L.conf
+  aasist:
+    weights: https://github.com/clovaai/aasist/raw/main/models/weights/AASIST.pth
+    arch:
+      nb_samp: 64600
+      first_conv: 128
+      filts: [70, [1, 32], [32, 32], [32, 64], [64, 64]]
+      gat_dims: [64, 32]
+      pool_ratios: [0.5, 0.7, 0.5, 0.5]
+      temperatures: [2.0, 2.0, 100.0, 100.0]
+
+  aasist_l:
+    weights: https://github.com/clovaai/aasist/raw/main/models/weights/AASIST-L.pth
+    arch:
+      nb_samp: 64600
+      first_conv: 128
+      filts: [70, [1, 32], [32, 32], [32, 24], [24, 24]]
+      gat_dims: [24, 32]
+      pool_ratios: [0.4, 0.5, 0.7, 0.5]
+      temperatures: [2.0, 2.0, 100.0, 100.0]
+    # the paper trains 100 epochs; 30 fits one Kaggle session
+    train: {epochs: 30, batch_size: 24, lr: 1.0e-4, lr_min: 5.0e-6, weight_decay: 1.0e-4,
+            phone_p: 0.5}
+
+  xlsr_nes2net:
+    train: {epochs: 4, batch_size: 12, lr: 1.0e-6, weight_decay: 1.0e-4, phone_p: 0.5,
+            amp: true}
