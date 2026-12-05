@@ -5,7 +5,6 @@ from pathlib import Path
 import pandas as pd
 import torch
 import yaml
-from torch.utils.data import DataLoader
 
 from earshot import voice
 from earshot.data import download, read_manifest
@@ -47,9 +46,7 @@ def main():
         weights = download(mcfg["weights"], out / "weights.pth")
         model.load_state_dict(torch.load(weights, map_location=device))
     else:
-        train_set = voice.VoiceClips(
-            asv[asv["split"] == "TRAIN"], args.asv_root, train=True, phone_p=train_cfg["phone_p"]
-        )
+        train_set = voice.VoiceClips(asv[asv["split"] == "TRAIN"], args.asv_root, train=True)
         val_set = voice.VoiceClips(asv[asv["split"] == "VAL"], args.asv_root)
         voice.train(model, train_set, val_set, train_cfg, out, device)
 
@@ -59,8 +56,8 @@ def main():
     for name, df, root in sets:
         val = df[df["split"] == "VAL"]
         for channel, phone_p in [("clean", 0.0), ("phone", 1.0)]:
-            clips = voice.VoiceClips(val, root, phone_p=phone_p)
-            loader = DataLoader(clips, 64, num_workers=4)
+            clips = voice.VoiceClips(val, root)
+            loader = voice.loader(clips, 64, phone_p)
             scores = voice.score(model, loader, device, train_cfg.get("amp", False))
             rows.append(
                 pd.DataFrame({"utt_id": val["utt_id"], "channel": channel, "score": scores})

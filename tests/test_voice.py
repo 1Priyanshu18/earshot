@@ -25,8 +25,16 @@ def test_fit_window_tiles_short_and_crops_long():
 def test_voice_clips_window_and_label(tmp_path):
     sf.write(tmp_path / "a.wav", np.zeros(8000, np.float32), 16000)
     df = pd.DataFrame({"path": ["a.wav"], "label": ["bonafide"]})
-    x, y = voice.VoiceClips(df, tmp_path, phone_p=1.0)[0]
+    x, y = voice.VoiceClips(df, tmp_path)[0]
     assert x.shape == (voice.WINDOW,) and y == 1
+
+
+def test_phone_collate_codes_all_or_none():
+    batch = [(torch.randn(voice.WINDOW) * 0.1, i % 2) for i in range(3)]
+    x0, y = voice.PhoneCollate(0.0)(batch)
+    x1, _ = voice.PhoneCollate(1.0)(batch)
+    assert torch.equal(x0, torch.stack([b[0] for b in batch])) and y.tolist() == [0, 1, 0]
+    assert x1.shape == x0.shape and not torch.isclose(x1, x0, atol=1e-3).all(dim=1).any()
 
 
 def test_models_give_two_logits():

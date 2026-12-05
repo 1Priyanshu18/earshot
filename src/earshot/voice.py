@@ -21,13 +21,12 @@ def fit_window(x, start=0, n=WINDOW):
 
 
 class VoiceClips(Dataset):
-    """4 s windows with label 1 = bona fide. Training takes random crops; phone_p is the
-    chance a window goes through the phone channel (1.0 at test time means always)."""
+    """4 s windows with label 1 = bona fide. Training takes random crops."""
 
-    def __init__(self, df, root, train=False, phone_p=0.0):
+    def __init__(self, df, root, train=False):
         self.paths = [Path(root) / p for p in df["path"]]
         self.labels = (df["label"] == "bonafide").astype(int).tolist()
-        self.train, self.phone_p = train, phone_p
+        self.train = train
 
     def __len__(self):
         return len(self.paths)
@@ -39,9 +38,36 @@ class VoiceClips(Dataset):
         if self.train and len(x) > WINDOW:
             start = torch.randint(len(x) - WINDOW + 1, ()).item()
         x = fit_window(x, start)
-        if torch.rand(()).item() < self.phone_p:
-            x = phone_channel(x)
         return torch.from_numpy(np.ascontiguousarray(x, np.float32)), self.labels[i]
+
+
+class PhoneCollate:
+    """Batch collate that sends each window through the phone channel with probability phone_p
+    (1.0 = all). The picked windows go through ffmpeg as one stream: starting ffmpeg per clip
+    was 15x slower."""
+
+    def __init__(self, phone_p):
+        self.phone_p = phone_p
+
+    def __call__(self, batch):
+        x = torch.stack([b[0] for b in batch])
+        y = torch.tensor([b[1] for b in batch])
+        pick = torch.rand(len(x)) < self.phone_p
+        if pick.any():
+            coded = phone_channel(x[pick].flatten().numpy())
+            x[pick] = torch.from_numpy(coded.copy()).view(-1, x.shape[1])
+        return x, y
+
+
+def loader(clips, batch_size, phone_p=0.0, shuffle=False):
+    return DataLoader(
+        clips,
+        batch_size,
+        shuffle=shuffle,
+        drop_last=shuffle,
+        num_workers=4,
+        collate_fn=PhoneCollate(phone_p),
+    )
 
 
 def build_model(name, arch=None):
@@ -78,10 +104,10 @@ def score(model, loader, device, amp=False):
 
 def train(model, train_set, val_set, cfg, out_dir, device):
     """Train with weighted cross-entropy and a cosine LR; keep the epoch with the best VAL EER."""
-    loader = DataLoader(train_set, cfg["batch_size"], shuffle=True, num_workers=4, drop_last=True)
-    val_loader = DataLoader(val_set, cfg["batch_size"] * 2, num_workers=4)
+    train_loader = loader(train_set, cfg["batch_size"], cfg["phone_p"], shuffle=True)
+    val_loader = loader(val_set, cfg["batch_size"] * 2)
     opt = torch.optim.Adam(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
-    steps = cfg["epochs"] * len(loader)
+    steps = cfg["epochs"] * len(train_loader)
     lr_min = cfg.get("lr_min", cfg["lr"])
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt,
@@ -100,7 +126,7 @@ def train(model, train_set, val_set, cfg, out_dir, device):
         for epoch in range(1, cfg["epochs"] + 1):
             model.train()
             total = 0.0
-            for x, y in loader:
+            for x, y in train_loader:
                 with torch.autocast("cuda", enabled=amp):
                     loss = F.cross_entropy(logits(model, x.to(device)), y.to(device), weight)
                 opt.zero_grad()
@@ -110,9 +136,9 @@ def train(model, train_set, val_set, cfg, out_dir, device):
                 sched.step()
                 total += loss.item()
             val_eer = eer(score(model, val_loader, device, amp), val_set.labels)
-            log.writerow([epoch, round(total / len(loader), 5), round(val_eer, 5)])
+            log.writerow([epoch, round(total / len(train_loader), 5), round(val_eer, 5)])
             f.flush()
-            print(f"epoch {epoch}: loss {total / len(loader):.4f}, VAL EER {val_eer:.2%}")
+            print(f"epoch {epoch}: loss {total / len(train_loader):.4f}, VAL EER {val_eer:.2%}")
             if val_eer < best:
                 best = val_eer
                 torch.save(model.state_dict(), Path(out_dir) / "best.pt")
