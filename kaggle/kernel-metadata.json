@@ -1,0 +1,15 @@
+{
+  "id": "priyanshub1801/earshot-voice-data",
+  "title": "earshot-voice-data",
+  "code_file": "prepare_voice_data.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": false,
+  "enable_internet": true,
+  "dataset_sources": [
+    "awsaf49/asvpoof-2019-dataset"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}
