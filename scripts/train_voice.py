@@ -17,6 +17,7 @@ def main():
     p.add_argument(
         "--pretrained", action="store_true", help="score the official weights, no training"
     )
+    p.add_argument("--finetune", action="store_true", help="train from the official weights")
     p.add_argument("--asv-root", required=True)
     p.add_argument("--itw-root", required=True)
     p.add_argument("--config", default="configs/voice.yaml")
@@ -26,7 +27,7 @@ def main():
 
     cfg = load_config(args.config)
     mcfg = cfg["models"][args.model]
-    run = f"{args.model}_pretrained" if args.pretrained else args.model
+    run = args.model + ("_pretrained" if args.pretrained else "_finetune" if args.finetune else "")
     out = Path(args.out) / run
     out.mkdir(parents=True, exist_ok=True)
     sha = subprocess.run(
@@ -42,10 +43,10 @@ def main():
     itw = read_manifest("manifests/in_the_wild.csv")
     train_cfg = mcfg.get("train", {})
 
-    if args.pretrained:
+    if args.pretrained or args.finetune:
         weights = download(mcfg["weights"], out / "weights.pth")
         model.load_state_dict(torch.load(weights, map_location=device))
-    else:
+    if not args.pretrained:
         train_set = voice.VoiceClips(asv[asv["split"] == "TRAIN"], args.asv_root, train=True)
         val_set = voice.VoiceClips(asv[asv["split"] == "VAL"], args.asv_root)
         voice.train(model, train_set, val_set, train_cfg, out, device)

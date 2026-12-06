@@ -21,8 +21,8 @@ models:
       gat_dims: [24, 32]
       pool_ratios: [0.4, 0.5, 0.7, 0.5]
       temperatures: [2.0, 2.0, 100.0, 100.0]
-    # the paper trains 100 epochs; an epoch takes ~34 min on a T4, so 16 fits one Kaggle session
-    train: {epochs: 16, batch_size: 24, lr: 1.0e-4, lr_min: 5.0e-6, weight_decay: 1.0e-4,
+    # fine-tuned from the official weights with phone augmentation (~30 min per epoch on a T4)
+    train: {epochs: 3, batch_size: 24, lr: 1.0e-5, lr_min: 1.0e-6, weight_decay: 1.0e-4,
             phone_p: 0.5}
 
   xlsr_nes2net:
