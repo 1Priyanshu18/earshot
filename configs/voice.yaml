@@ -26,5 +26,5 @@ models:
             phone_p: 0.5}
 
   xlsr_nes2net:
-    train: {epochs: 4, batch_size: 12, lr: 1.0e-6, weight_decay: 1.0e-4, phone_p: 0.5,
+    train: {epochs: 5, batch_size: 12, lr: 1.0e-6, weight_decay: 1.0e-4, phone_p: 0.5,
             amp: true}
