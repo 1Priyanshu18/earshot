@@ -14,6 +14,11 @@ dependencies = [
 [project.optional-dependencies]
 # torch is not listed: Kaggle ships its own CUDA build
 voice = ["transformers>=4.40"]
+intent = [
+    "faster-whisper>=1.2.1",
+    "scikit-learn>=1.9.1",
+    "transformers>=4.40",
+]
 
 [dependency-groups]
 dev = [

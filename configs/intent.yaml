@@ -1,0 +1,10 @@
+seed: 20261205
+whisper: small            # faster-whisper, int8 on CPU
+fractions: [0.25, 0.5, 1.0]
+max_seconds: 180          # normal calls are cut at 3 minutes
+
+tfidf: {ngram_max: 2, min_df: 2}
+
+# trained on both BothBosu sets (TRAIN) plus their first 25% and 50%, so it sees partial calls
+transformer: {name: distilbert-base-uncased, max_len: 512, epochs: 3, batch_size: 16,
+              lr: 2.0e-5}

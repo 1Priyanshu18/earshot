@@ -216,6 +216,26 @@ def build_bothbosu(root, fractions, seed):
     return df
 
 
+def build_bothbosu_agents(root, fractions, seed):
+    # legitimate business calls (appointment, delivery, insurance, wrong number) vs scams
+    csv_path = _find(root, "agent_conversation_all.csv")
+    src = pd.read_csv(csv_path)
+    ids = pd.Series([f"agents_{i:04d}" for i in range(len(src))])
+    df = pd.DataFrame(
+        {
+            "utt_id": ids,
+            "dataset": "bothbosu_agents",
+            "path": _rel(csv_path, root),
+            "label": src["labels"].map({1: "scam", 0: "normal"}),
+            "group": ids.groupby(src["dialogue"].map(normalize)).transform("first"),
+            "type": src["type"],
+            "row": range(len(src)),
+        }
+    )
+    df["split"] = assign_splits(df["group"], fractions, seed)
+    return df
+
+
 def build_callcenter_en(root, fractions, seed, n_calls):
     # real normal calls, text only (word timestamps in ms). Each call is its own group.
     files = sorted(f for f in Path(root).rglob("*.json") if "__MACOSX" not in f.parts)

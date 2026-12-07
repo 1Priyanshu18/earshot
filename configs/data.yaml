@@ -20,6 +20,11 @@ datasets:
     url: https://huggingface.co/datasets/BothBosu/Scammer-Conversation/resolve/main/gen_conver_noIdentifier_1000.csv
     split: {TRAIN: 0.8, VAL: 0.2}
 
+  # synthetic legitimate business calls vs scams, same authors. Apache-2.0.
+  bothbosu_agents:
+    url: https://huggingface.co/datasets/BothBosu/multi-agent-scam-conversation/resolve/main/agent_conversation_all.csv
+    split: {TRAIN: 0.8, VAL: 0.2}
+
   # real normal calls, text only, replayed from word timestamps (first 180 s).
   # CC BY-NC: transcripts never go into the repo or any public upload.
   callcenter_en:
