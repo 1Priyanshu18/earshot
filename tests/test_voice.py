@@ -59,7 +59,6 @@ def test_fairseq_names_map_onto_xlsr():
     names = set(XLSRNes2NetX(tiny).state_dict())
     enc = "ssl_model.model.encoder."
     fairseq = [
-        "ssl_model.model.mask_emb",
         "ssl_model.model.feature_extractor.conv_layers.0.0.weight",
         "ssl_model.model.feature_extractor.conv_layers.0.2.1.bias",
         "ssl_model.model.layer_norm.weight",
@@ -74,5 +73,6 @@ def test_fairseq_names_map_onto_xlsr():
         enc + "layer_norm.bias",
         "Nested_Res2Net_TDNN.fc.weight",
     ]
-    mapped = from_fairseq(dict.fromkeys(fairseq + ["ssl_model.model.quantizer.vars"]))
+    unused = ["ssl_model.model.mask_emb", "ssl_model.model.quantizer.vars"]
+    mapped = from_fairseq(dict.fromkeys(fairseq + unused))
     assert len(mapped) == len(fairseq) and set(mapped) <= names

@@ -135,15 +135,14 @@ FAIRSEQ_KEYS = [
     (r"\.self_attn\.", ".attention."),
     (r"\.fc1\.", ".feed_forward.intermediate_dense."),
     (r"\.fc2\.", ".feed_forward.output_dense."),
-    (r"^ssl_model\.mask_emb$", "ssl_model.masked_spec_embed"),
 ]
 
 
 def from_fairseq(state_dict):
-    """Rename an official (fairseq) checkpoint to this module's names; drops pretraining heads."""
+    """Rename an official (fairseq) checkpoint to this module's names, dropping unused weights."""
     out = {}
     for k, v in state_dict.items():
-        if any(p in k for p in ("final_proj", "project_q", "quantizer")):
+        if any(p in k for p in ("mask_emb", "final_proj", "project_q", "quantizer")):
             continue
         for pattern, repl in FAIRSEQ_KEYS:
             k = re.sub(pattern, repl, k)
