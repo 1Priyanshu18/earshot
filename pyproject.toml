@@ -17,7 +17,7 @@ voice = ["transformers>=4.40"]
 intent = [
     "faster-whisper>=1.2.1",
     "scikit-learn>=1.9.1",
-    "transformers>=4.40",
+    "transformers>=4.48",  # ModernBERT
 ]
 
 [dependency-groups]

@@ -1,8 +1,8 @@
 """Train the intent models on BothBosu and score VAL after 25 / 50 / 100% of each call.
 
 uv run python scripts/train_intent.py   (needs data/transcripts/robocall_VAL.jsonl)
-DistilBERT is slow on CPU: train it on Kaggle with --train-only, then score here with
---distilbert path/to/weights.
+The transformers are slow to train on CPU: train each on Kaggle with --train-only NAME,
+put the weights in runs/intent/NAME, then score everything here.
 """
 
 import argparse
@@ -20,8 +20,7 @@ from earshot.utils import load_config, set_seed
 ap = argparse.ArgumentParser()
 ap.add_argument("--root", default="data")
 ap.add_argument("--out", default="runs/intent")
-ap.add_argument("--train-only", action="store_true", help="train and save DistilBERT, no scoring")
-ap.add_argument("--distilbert", help="load trained DistilBERT weights instead of training")
+ap.add_argument("--train-only", metavar="NAME", help="train one transformer, no scoring")
 args = ap.parse_args()
 
 cfg = load_config("configs/intent.yaml")
@@ -41,16 +40,13 @@ for name, column in synthetic.items():
     x_train += [intent.first_words(t, f) for f in fracs for t in texts]
     y_train += (train["label"] == "scam").astype(int).tolist() * len(fracs)
 
-tcfg = cfg["transformer"]
-if args.distilbert:
-    clf = intent.TextClassifier(args.distilbert, tcfg["max_len"])
-else:
+if args.train_only:
+    tcfg = cfg["transformers"][args.train_only]
     device = "cuda" if torch.cuda.is_available() else "cpu"
     clf = intent.TextClassifier(tcfg["name"], tcfg["max_len"], device)
     clf.fit(x_train, y_train, tcfg["epochs"], tcfg["batch_size"], tcfg["lr"], cfg["seed"])
-    clf.model.save_pretrained(out / "distilbert")
-    clf.tok.save_pretrained(out / "distilbert")
-if args.train_only:
+    clf.model.save_pretrained(out / args.train_only)
+    clf.tok.save_pretrained(out / args.train_only)
     raise SystemExit
 
 # TEST stays untouched until Phase 4
@@ -73,10 +69,12 @@ ev = pd.DataFrame(rows, columns=["utt_id", "dataset", "label", "frac", "text"])
 
 tfidf = intent.build_tfidf(cfg["tfidf"]).fit(x_train, y_train)
 ev["tfidf"] = tfidf.predict_proba(ev["text"])[:, 1]
+for name, tcfg in cfg["transformers"].items():
+    clf = intent.TextClassifier(str(out / name), tcfg["max_len"])
+    ev[name] = clf.predict_proba(ev["text"].tolist())
 
-ev["distilbert"] = clf.predict_proba(ev["text"].tolist())
-
-scores = ev.melt(["utt_id", "dataset", "label", "frac"], ["tfidf", "distilbert"], "model", "score")
+models = ["tfidf", *cfg["transformers"]]
+scores = ev.melt(["utt_id", "dataset", "label", "frac"], models, "model", "score")
 Path("results").mkdir(exist_ok=True)
 scores.round(4).to_csv("results/intent_val.csv", index=False)
 

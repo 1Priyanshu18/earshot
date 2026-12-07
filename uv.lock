@@ -326,7 +326,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "scikit-learn", marker = "extra == 'intent'", specifier = ">=1.9.1" },
     { name = "soundfile", specifier = ">=0.12" },
-    { name = "transformers", marker = "extra == 'intent'", specifier = ">=4.40" },
+    { name = "transformers", marker = "extra == 'intent'", specifier = ">=4.48" },
     { name = "transformers", marker = "extra == 'voice'", specifier = ">=4.40" },
 ]
 provides-extras = ["voice", "intent"]
