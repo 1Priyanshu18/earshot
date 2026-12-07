@@ -8,6 +8,7 @@ import yaml
 
 from earshot import voice
 from earshot.data import download, read_manifest
+from earshot.nes2net import from_fairseq
 from earshot.utils import load_config, set_seed
 
 
@@ -45,7 +46,10 @@ def main():
 
     if args.pretrained or args.finetune:
         weights = download(mcfg["weights"], out / "weights.pth")
-        model.load_state_dict(torch.load(weights, map_location=device))
+        state = torch.load(weights, map_location=device)
+        if args.model.startswith("xlsr"):
+            state = from_fairseq(state)
+        model.load_state_dict(state)
     if not args.pretrained:
         train_set = voice.VoiceClips(asv[asv["split"] == "TRAIN"], args.asv_root, train=True)
         val_set = voice.VoiceClips(asv[asv["split"] == "VAL"], args.asv_root)

@@ -8,6 +8,7 @@ Module names are kept so the original back-end weights still load.
 """
 
 import math
+import re
 
 import torch
 import torch.nn as nn
@@ -119,3 +120,32 @@ class XLSRNes2NetX(nn.Module):
     def forward(self, x):
         feats = self.ssl_model(x).last_hidden_state  # B, frames, hidden
         return self.Nested_Res2Net_TDNN(feats.transpose(1, 2))
+
+
+FAIRSEQ_KEYS = [
+    (r"^ssl_model\.model\.", "ssl_model."),
+    (r"conv_layers\.(\d+)\.0\.", r"conv_layers.\1.conv."),
+    (r"conv_layers\.(\d+)\.2\.1\.", r"conv_layers.\1.layer_norm."),
+    (r"^ssl_model\.layer_norm\.", "ssl_model.feature_projection.layer_norm."),
+    (r"^ssl_model\.post_extract_proj\.", "ssl_model.feature_projection.projection."),
+    (r"pos_conv\.0\.bias", "pos_conv_embed.conv.bias"),
+    (r"pos_conv\.0\.weight_g", "pos_conv_embed.conv.parametrizations.weight.original0"),
+    (r"pos_conv\.0\.weight_v", "pos_conv_embed.conv.parametrizations.weight.original1"),
+    (r"\.self_attn_layer_norm\.", ".layer_norm."),
+    (r"\.self_attn\.", ".attention."),
+    (r"\.fc1\.", ".feed_forward.intermediate_dense."),
+    (r"\.fc2\.", ".feed_forward.output_dense."),
+    (r"^ssl_model\.mask_emb$", "ssl_model.masked_spec_embed"),
+]
+
+
+def from_fairseq(state_dict):
+    """Rename an official (fairseq) checkpoint to this module's names; drops pretraining heads."""
+    out = {}
+    for k, v in state_dict.items():
+        if any(p in k for p in ("final_proj", "project_q", "quantizer")):
+            continue
+        for pattern, repl in FAIRSEQ_KEYS:
+            k = re.sub(pattern, repl, k)
+        out[k] = v
+    return out

@@ -26,5 +26,7 @@ models:
             phone_p: 0.5}
 
   xlsr_nes2net:
+    # official single Nes2Net-X checkpoint (fairseq names), mirrored on Hugging Face
+    weights: https://huggingface.co/SpeechAntiSpoofingBenchmarks/Nes2Net/resolve/main/nes2net_x_DF1.65.pth
     train: {epochs: 15, batch_size: 12, lr: 1.0e-6, weight_decay: 1.0e-4, phone_p: 0.5,
             amp: true}

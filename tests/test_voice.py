@@ -5,7 +5,7 @@ import torch
 from transformers import Wav2Vec2Config
 
 from earshot import voice
-from earshot.nes2net import XLSRNes2NetX
+from earshot.nes2net import XLSRNes2NetX, from_fairseq
 from earshot.utils import load_config
 
 
@@ -45,3 +45,34 @@ def test_models_give_two_logits():
         hidden_size=64, num_hidden_layers=1, num_attention_heads=2, intermediate_size=64
     )
     assert XLSRNes2NetX(tiny).eval()(x).shape == (2, 2)
+
+
+def test_fairseq_names_map_onto_xlsr():
+    tiny = Wav2Vec2Config(
+        hidden_size=64,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=64,
+        feat_extract_norm="layer",
+        do_stable_layer_norm=True,
+    )
+    names = set(XLSRNes2NetX(tiny).state_dict())
+    enc = "ssl_model.model.encoder."
+    fairseq = [
+        "ssl_model.model.mask_emb",
+        "ssl_model.model.feature_extractor.conv_layers.0.0.weight",
+        "ssl_model.model.feature_extractor.conv_layers.0.2.1.bias",
+        "ssl_model.model.layer_norm.weight",
+        "ssl_model.model.post_extract_proj.weight",
+        enc + "pos_conv.0.weight_g",
+        enc + "pos_conv.0.weight_v",
+        enc + "layers.0.self_attn.q_proj.weight",
+        enc + "layers.0.self_attn_layer_norm.weight",
+        enc + "layers.0.fc1.weight",
+        enc + "layers.0.fc2.bias",
+        enc + "layers.0.final_layer_norm.weight",
+        enc + "layer_norm.bias",
+        "Nested_Res2Net_TDNN.fc.weight",
+    ]
+    mapped = from_fairseq(dict.fromkeys(fairseq + ["ssl_model.model.quantizer.vars"]))
+    assert len(mapped) == len(fairseq) and set(mapped) <= names
