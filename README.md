@@ -7,7 +7,10 @@ The two scores are fused into one financial-scam score that raises an alert with
 **Headline:** time to first alert on real scam calls, and the false-alarm rate on real normal
 calls, measured by replaying calls as a live stream through a phone channel (8 kHz, G.711).
 
-Status: Phases 2 (voice) and 3 (ASR + intent) done; Phase 4 (fusion + live evaluation) next.
+Status: Phases 2 (voice), 3 (ASR + intent) and 4 (fusion + live evaluation) done; a demo is next.
+
+**Result (TEST, read once):** 92.8% of 1,022 real robocalls raise an alert, a median 5 s into
+the call, while 2.6% of 889 real normal calls ever alert.
 
 ## Voice models (Phase 2)
 
@@ -15,7 +18,7 @@ I compared AASIST, AASIST-L and XLS-R 300M + Nes2Net-X, using the official weigh
 fine-tunes trained on ASVspoof 2019 LA only, with half the training clips sent through the phone
 channel. Each model is scored on clean audio and on the same audio after the phone channel.
 
-VAL equal error rate (%), lower is better. TEST is held back until Phase 4.
+VAL equal error rate (%), lower is better. TEST numbers are in Phase 4 below.
 
 | Model | ASVspoof dev clean | phone | In-the-Wild VAL clean | phone |
 |---|---|---|---|---|
@@ -73,6 +76,63 @@ What I take from it:
   the ~5 s between intent updates.
 - The real-call numbers are an upper bound: robocalls are short recorded monologues and normal
   calls are two-way conversations, so part of what separates them is style, not intent.
+
+## Live detection (Phase 4)
+
+Each call is replayed as if it were happening now. Every second, the voice model scores the last
+4 s of audio after the phone channel; every 5 s, ModernBERT scores the transcript so far. The
+voice feature is the mean of all voice scores so far, because a single 4 s window is noisy. A
+logistic regression on [voice, intent logit] gives the fused score, and an alert fires the first
+second it crosses a threshold. Weights and threshold were fitted on VAL, with the threshold set
+so that at most 5% of VAL normal calls ever alert, then locked and applied to TEST once.
+
+CallCenterEN calls are text only, so their voice track is one In-the-Wild human speaker's real
+clips (phone channel) played back to back.
+
+TEST, 1,022 robocalls vs 889 normal calls:
+
+| Alert on | Scams caught | Median time to alert | Normal calls alerted |
+|---|---|---|---|
+| Intent only | 92.4% | 5 s | 3.1% |
+| Voice only | 51.6% | 1 s | 3.1% |
+| **Fusion (live)** | **92.8%** | **5 s** | **2.6%** |
+| Fusion + voice x intent term | 92.7% | 5 s | 1.7% |
+
+On VAL the same rows were 91.5%, 68.9%, 91.8% and 91.8% caught. Requiring two alerting seconds
+in a row did not help on VAL, so the live rule is one second.
+
+![A TEST robocall replayed live](results/stream_example_test.png)
+
+The call in the figure is the TEST robocall of median length, not hand-picked.
+
+Voice models on TEST, equal error rate (%), clean / phone:
+
+| Model | ASVspoof eval | In-the-Wild TEST |
+|---|---|---|
+| AASIST, official | 0.86 / 0.95 | 44.7 / 48.3 |
+| AASIST-L, official | 0.99 / 1.13 | 45.1 / 51.2 |
+| AASIST-L, my phone fine-tune | 1.26 / 1.17 | 44.2 / 48.3 |
+| XLS-R + Nes2Net-X, my fine-tune | 1.19 / 1.25 | 36.4 / 36.2 |
+| XLS-R + Nes2Net-X, official | 0.14 / 0.16 | 7.7 / 10.0 |
+
+Intent models on TEST (AUROC at 25 / 50 / 100% of each call): TF-IDF 0.90 / 0.90 / 0.86,
+DistilBERT 0.98 / 0.97 / 0.98, ModernBERT 0.999 / 1.000 / 0.997.
+
+What I take from it:
+- The VAL threshold held: 2.6% of TEST normal calls alert against a 5% target.
+- Intent does almost all the work. Fusion adds less than a point over intent alone; the voice
+  score alone catches only about half the robocalls at this false-alarm rate, and fewer than on
+  VAL, so it is the weaker and less stable signal.
+- The XLS-R ranking from Phase 2 holds on TEST: it is the only model that is not near chance on
+  real-world deepfakes.
+
+Limitations:
+- No alert can come before 5 s. The first intent check sees an empty transcript, which ModernBERT
+  scores 0.92, just under the threshold; the first real check is at 5 s.
+- ModernBERT reads at most 512 tokens, so late in a long call it sees only the start.
+- Robocalls are recorded monologues and normal calls are conversations, so part of the gap is
+  style, as in Phase 3.
+- Normal calls borrow their voice from In-the-Wild speakers, not from the callers themselves.
 
 Score files are in `results/`; every run writes its config, seed and git SHA. CallCenterEN
 transcripts are CC BY-NC, so only scores and call IDs are committed, never text.

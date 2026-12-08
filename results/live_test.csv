@@ -1,0 +1,9 @@
+variant,alert_ticks,scams_caught,median_s_to_alert,false_alarms
+intent only,1,0.9237,5.0,0.0315
+intent only,2,0.9207,6.0,0.0315
+voice only,1,0.5157,1.0,0.0315
+voice only,2,0.546,2.0,0.0236
+fusion,1,0.9276,5.0,0.0259
+fusion,2,0.9217,6.0,0.0236
+fusion + voice x intent,1,0.9266,5.0,0.0169
+fusion + voice x intent,2,0.9198,6.0,0.0157
