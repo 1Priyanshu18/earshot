@@ -94,9 +94,11 @@ class TextClassifier:
 
     def predict_proba(self, texts, batch_size=32):
         self.model.eval()
-        probs = []
+        order = np.argsort([len(t) for t in texts])  # similar lengths per batch: less padding
+        probs = np.empty(len(texts))
         with torch.no_grad():
             for i in range(0, len(texts), batch_size):
-                logits = self.model(**self._batch(texts[i : i + batch_size])).logits
-                probs.append(logits.softmax(-1)[:, 1].cpu().numpy())
-        return np.concatenate(probs)
+                idx = order[i : i + batch_size]
+                logits = self.model(**self._batch([texts[j] for j in idx])).logits
+                probs[idx] = logits.float().softmax(-1)[:, 1].cpu().numpy()
+        return probs

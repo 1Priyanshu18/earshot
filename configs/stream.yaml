@@ -1,0 +1,8 @@
+seed: 20261208
+voice_hop_s: 1             # score the last 4 s of audio every second
+intent_hop_s: 5            # score the transcript so far every 5 s
+max_seconds: 180           # normal calls are replayed for their first 3 minutes
+max_false_alarm: 0.05      # alert threshold: at most 5% of VAL normal calls alert
+voice_model: xlsr_nes2net  # official weights (decision #8)
+intent_model: modernbert   # decision #9
+interaction: false         # voice x intent term; set on VAL
