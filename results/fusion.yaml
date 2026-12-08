@@ -1,0 +1,33 @@
+weights:
+  fusion:
+    coef:
+    - -0.159615
+    - 0.540828
+    intercept: 1.280521
+    interaction: false
+  fusion + voice x intent:
+    coef:
+    - -0.176404
+    - 0.529428
+    - -0.019497
+    intercept: 1.253526
+    interaction: true
+thresholds:
+  intent only | 1: 0.9389
+  intent only | 2: 0.9389
+  voice only | 1: 3.6484
+  voice only | 2: 3.5684
+  fusion | 1: 0.9628487079948288
+  fusion | 2: 0.9628487079948288
+  fusion + voice x intent | 1: 0.969118392635368
+  fusion + voice x intent | 2: 0.9688805139333956
+config:
+  seed: 20261208
+  voice_hop_s: 1
+  intent_hop_s: 5
+  max_seconds: 180
+  max_false_alarm: 0.05
+  voice_model: xlsr_nes2net
+  intent_model: modernbert
+  live_variant: fusion
+  alert_ticks: 1

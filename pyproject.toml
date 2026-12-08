@@ -19,6 +19,12 @@ intent = [
     "scikit-learn>=1.9.1",
     "transformers>=4.48",  # ModernBERT
 ]
+demo = [
+    "faster-whisper>=1.2.1",
+    "gradio>=5",
+    "matplotlib>=3.9",
+    "transformers>=4.48",
+]
 
 [dependency-groups]
 dev = [
