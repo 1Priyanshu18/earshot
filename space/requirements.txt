@@ -1,3 +1,2 @@
---extra-index-url https://download.pytorch.org/whl/cpu
 torch
 earshot[demo] @ git+https://github.com/1Priyanshu18/earshot@COMMIT_SHA

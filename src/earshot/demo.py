@@ -17,16 +17,17 @@ from earshot.data import download
 from earshot.nes2net import XLSRNes2NetX, from_fairseq
 
 
-def load_models(voice_url, intent_weights, whisper_size, max_len, cache="weights"):
+def load_models(voice_url, intent_weights, whisper_size, max_len, device="cpu", cache="weights"):
     # the official checkpoint already holds XLS-R, so only its config is fetched
     ssl = Wav2Vec2Config.from_pretrained("facebook/wav2vec2-xls-r-300m", mask_time_prob=0.0)
     voice = XLSRNes2NetX(ssl)
     state = torch.load(download(voice_url, Path(cache) / "xlsr_nes2net.pth"), map_location="cpu")
     voice.load_state_dict(from_fairseq(state))
     return {
-        "voice": voice,
-        "intent": intent.TextClassifier(intent_weights, max_len),
+        "voice": voice.to(device),
+        "intent": intent.TextClassifier(intent_weights, max_len, device),
         "whisper": load_whisper(whisper_size),
+        "device": device,
     }
 
 
@@ -35,18 +36,24 @@ def threshold(locked):
     return locked["thresholds"][f"{cfg['live_variant']} | {cfg['alert_ticks']}"]
 
 
-def replay(path, models, locked, max_seconds):
-    """Per-second scores of the first max_seconds of a call, its first alert (s or None) and
-    the transcript, exactly as the Phase 4 evaluation computed them."""
-    cfg = locked["config"]
+def listen(path, models, max_seconds):
+    """The first max_seconds of a recording at 16 kHz and the words heard over the phone line."""
     with tempfile.TemporaryDirectory() as tmp:
         x, _ = read_audio(to_16k_mono(path, Path(tmp) / "call.wav"))
         x = x[: max_seconds * stream.SR]
-        if len(x) < cfg["voice_hop_s"] * stream.SR:
+        if len(x) < stream.SR:
             raise ValueError("the recording is shorter than one second")
         sf.write(Path(tmp) / "cut.wav", x, stream.SR)
-        words = transcribe(models["whisper"], Path(tmp) / "cut.wav")
-    times, scores = stream.voice_trace(models["voice"], x, "cpu", cfg["voice_hop_s"])
+        return x, transcribe(models["whisper"], Path(tmp) / "cut.wav")
+
+
+def replay(x, words, models, locked):
+    """Per-second voice, intent and fused scores and the first alert (s or None), computed
+    exactly as in the Phase 4 evaluation."""
+    cfg, device = locked["config"], models["device"]
+    times, scores = stream.voice_trace(
+        models["voice"], x, device, cfg["voice_hop_s"], amp=device == "cuda"
+    )
     voice = pd.DataFrame({"utt_id": "call", "t": times, "voice": scores})
     checks = np.arange(0, len(x) / stream.SR, cfg["intent_hop_s"])
     probs = models["intent"].predict_proba([intent.heard_by(words, t) for t in checks])
@@ -54,7 +61,7 @@ def replay(path, models, locked, max_seconds):
     df["fused"] = stream.fused_score(df, locked["weights"][cfg["live_variant"]])
     df["fused"] = stream.sustained(df, cfg["alert_ticks"])
     alert = stream.first_alert(df, threshold(locked)).iloc[0]
-    return df, None if np.isnan(alert) else float(alert), " ".join(w for _, w in words)
+    return df, None if np.isnan(alert) else float(alert)
 
 
 def plot_call(df, threshold, alert, title):

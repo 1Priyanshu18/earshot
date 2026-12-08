@@ -3,9 +3,10 @@
 from pathlib import Path
 
 import gradio as gr
+import spaces
 import yaml
 
-from earshot.demo import load_models, plot_call, replay, threshold
+from earshot.demo import listen, load_models, plot_call, replay, threshold
 
 MAX_SECONDS = 60
 VOICE_URL = (
@@ -14,13 +15,21 @@ VOICE_URL = (
 INTENT_MODEL = "1Priyanshu18/earshot-intent-modernbert"
 
 locked = yaml.safe_load(open(Path(__file__).with_name("fusion.yaml")))
-models = load_models(VOICE_URL, INTENT_MODEL, whisper_size="small", max_len=512)
+# ZeroGPU attaches a GPU only inside @spaces.GPU calls; models are moved to "cuda" up front
+models = load_models(VOICE_URL, INTENT_MODEL, whisper_size="small", max_len=512, device="cuda")
+
+
+@spaces.GPU
+def score(x, words):
+    return replay(x, words, models, locked)
 
 
 def run(path):
     if path is None:
         raise gr.Error("Upload or record a call first.")
-    df, alert, transcript = replay(path, models, locked, MAX_SECONDS)
+    x, words = listen(path, models, MAX_SECONDS)  # Whisper runs on CPU, outside the GPU slot
+    df, alert = score(x, words)
+    transcript = " ".join(w for _, w in words)
     verdict = f"Scam alert at {alert:.0f} s" if alert is not None else "No alert"
     fig = plot_call(df, threshold(locked), alert, verdict)
     return verdict, fig, transcript
