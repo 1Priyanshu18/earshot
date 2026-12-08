@@ -44,12 +44,15 @@ def human_voice_trace(clips, dur_s, hop_s, rng):
 
 
 def ticks(voice, intent):
-    """One row per voice tick with the latest intent score at or before it.
+    """One row per voice tick: the mean voice score so far and the latest intent score.
     voice: utt_id, t, voice; intent: utt_id, t, intent (with a t = 0 row per call)."""
     voice, intent = voice.astype({"t": float}), intent.astype({"t": float})
-    return pd.merge_asof(
+    df = pd.merge_asof(
         voice.sort_values("t"), intent.sort_values("t"), on="t", by="utt_id"
     ).sort_values(["utt_id", "t"], ignore_index=True)
+    # one 4 s window is noisy (real voices sometimes look fake); evidence builds over the call
+    df["voice"] = df.groupby("utt_id")["voice"].transform(lambda v: v.expanding().mean())
+    return df
 
 
 def features(df, interaction):
@@ -75,6 +78,11 @@ def fit_fusion(df, labels, interaction):
 def fused_score(df, fusion):
     z = features(df, fusion["interaction"]) @ np.asarray(fusion["coef"]) + fusion["intercept"]
     return 1 / (1 + np.exp(-z))
+
+
+def sustained(df, k):
+    """The lowest score of the last k ticks: above a threshold only if all k ticks were."""
+    return df.groupby("utt_id")["fused"].transform(lambda s: s.rolling(k, min_periods=k).min())
 
 
 def pick_threshold(normal, max_false_alarm):

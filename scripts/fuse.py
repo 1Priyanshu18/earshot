@@ -1,7 +1,8 @@
 """Fuse voice and intent per second, pick the alert threshold on VAL, report live detection.
 
-uv run python scripts/fuse.py VAL    fits fusion + threshold, writes runs/fusion/fusion.yaml
-uv run python scripts/fuse.py TEST   applies the locked fusion once (Phase 4 evaluation)
+uv run python scripts/fuse.py VAL    fits fusion + thresholds, writes runs/fusion/fusion.yaml
+uv run python scripts/fuse.py TEST   applies the locked weights and thresholds once (Phase 4)
+Baselines (intent only, voice only) and a two-ticks-in-a-row alert rule are reported too.
 """
 
 import argparse
@@ -50,36 +51,57 @@ normal = stream.ticks(
 )
 
 
-def apply(fusion):
-    robo["fused"] = stream.fused_score(robo, fusion)
-    normal["fused"] = stream.fused_score(normal, fusion)
-    r = stream.summary(robo, normal, fusion["threshold"])
-    print(
-        f"  scams caught {r['scams_caught']:.1%}, median {r['median_s_to_alert']:.0f} s "
-        f"to alert, false alarms {r['false_alarms']:.1%}"
-    )
+def scores(df, variant, weights):
+    if variant == "intent only":
+        return df["intent"].to_numpy()
+    if variant == "voice only":
+        return -df["voice"].to_numpy()  # the voice model's score is higher for human speech
+    return stream.fused_score(df, weights[variant])
 
 
+variants = ["intent only", "voice only", "fusion", "fusion + voice x intent"]
 if args.split == "VAL":
     both = pd.concat([robo, normal])
     labels = np.r_[np.ones(len(robo)), np.zeros(len(normal))]
-    for interaction in [not cfg["interaction"], cfg["interaction"]]:  # configured one last, kept
-        fusion = stream.fit_fusion(both, labels, interaction)
-        normal["fused"] = stream.fused_score(normal, fusion)
-        fusion["threshold"] = stream.pick_threshold(normal, cfg["max_false_alarm"])
-        print(f"VAL {fusion}")
-        apply(fusion)
-    fusion_path.parent.mkdir(parents=True, exist_ok=True)
-    fusion_path.write_text(yaml.safe_dump({**fusion, "config": cfg}, sort_keys=False))
+    weights = {
+        "fusion": stream.fit_fusion(both, labels, interaction=False),
+        "fusion + voice x intent": stream.fit_fusion(both, labels, interaction=True),
+    }
+    thresholds = {}
 else:
-    fusion = yaml.safe_load(fusion_path.read_text())
-    print("TEST")
-    apply(fusion)
+    locked = yaml.safe_load(fusion_path.read_text())
+    weights, thresholds = locked["weights"], locked["thresholds"]
 
+rows = []
+for variant in variants:
+    for k in [1, 2]:  # alert on one tick above threshold, or two in a row
+        for df in (robo, normal):
+            df["fused"] = scores(df, variant, weights)
+            df["fused"] = stream.sustained(df, k)
+        key = f"{variant} | {k}"
+        if args.split == "VAL":
+            thresholds[key] = stream.pick_threshold(normal, cfg["max_false_alarm"])
+        rows.append(
+            {"variant": variant, "alert_ticks": k, **stream.summary(robo, normal, thresholds[key])}
+        )
+table = pd.DataFrame(rows)
+print(f"{args.split} (threshold from VAL, at most {cfg['max_false_alarm']:.0%} false alarms)")
+print(table.round(3).to_string(index=False))
+table.round(4).to_csv(res / f"live_{split}.csv", index=False)
+
+if args.split == "VAL":
+    fusion_path.parent.mkdir(parents=True, exist_ok=True)
+    locked = {"weights": weights, "thresholds": thresholds, "config": cfg}
+    fusion_path.write_text(yaml.safe_dump(locked, sort_keys=False))
+
+# the live setting, for the alert times and the figure
+live = f"{cfg['live_variant']} | {cfg['alert_ticks']}"
 alerts = []
 for name, df in [("robocall", robo), ("callcenter_en", normal)]:
-    first = stream.first_alert(df, fusion["threshold"]).rename("first_alert_s")
+    df["fused"] = scores(df, cfg["live_variant"], weights)
+    df["fused"] = stream.sustained(df, cfg["alert_ticks"])
+    first = stream.first_alert(df, thresholds[live]).rename("first_alert_s")
     alerts.append(first.reset_index().assign(dataset=name))
 pd.concat(alerts).to_csv(res / f"alerts_{split}.csv", index=False)
 robo.round(4).to_csv(res / f"stream_robocall_{split}.csv", index=False)  # for the figure
-print(f"wrote {res / f'alerts_{split}.csv'}")
+print(f"wrote {res / f'live_{split}.csv'}, {res / f'alerts_{split}.csv'}")

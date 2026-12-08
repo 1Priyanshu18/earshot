@@ -5,4 +5,6 @@ max_seconds: 180           # normal calls are replayed for their first 3 minutes
 max_false_alarm: 0.05      # alert threshold: at most 5% of VAL normal calls alert
 voice_model: xlsr_nes2net  # official weights (decision #8)
 intent_model: modernbert   # decision #9
-interaction: false         # voice x intent term; set on VAL
+# live setting, chosen on VAL: fusion | fusion + voice x intent, alert on 1 tick or 2 in a row
+live_variant: fusion
+alert_ticks: 1
