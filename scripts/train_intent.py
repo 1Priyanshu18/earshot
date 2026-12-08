@@ -1,4 +1,4 @@
-"""Train the intent models on BothBosu and score VAL after 25 / 50 / 100% of each call.
+"""Train the intent models on BothBosu and score VAL (or TEST) after 25 / 50 / 100% of each call.
 
 uv run python scripts/train_intent.py   (needs data/transcripts/robocall_VAL.jsonl)
 The transformers are slow to train on CPU: train each on Kaggle with --train-only NAME,
@@ -21,6 +21,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--root", default="data")
 ap.add_argument("--out", default="runs/intent")
 ap.add_argument("--train-only", metavar="NAME", help="train one transformer, no scoring")
+ap.add_argument("--split", default="VAL", choices=["VAL", "TEST"])
+ap.add_argument("--weights", default="runs/intent", help="trained transformers, one per folder")
+ap.add_argument("--results", default="results")
 args = ap.parse_args()
 
 cfg = load_config("configs/intent.yaml")
@@ -49,18 +52,21 @@ if args.train_only:
     clf.tok.save_pretrained(out / args.train_only)
     raise SystemExit
 
-# TEST stays untouched until Phase 4
+# TEST is read once, in Phase 4; the synthetic sets have no TEST split
+split = args.split
 rows = []
 for name, column in synthetic.items():
-    val = read_manifest(f"manifests/{name}.csv").query("split == 'VAL'")
-    texts = intent.synthetic_texts(val, args.root, column)
-    for utt, label, text in zip(val["utt_id"], val["label"], texts, strict=True):
+    part = read_manifest(f"manifests/{name}.csv").query("split == @split")
+    if part.empty:
+        continue
+    texts = intent.synthetic_texts(part, args.root, column)
+    for utt, label, text in zip(part["utt_id"], part["label"], texts, strict=True):
         rows += [(utt, name, label, f, intent.first_words(text, f)) for f in fracs]
-robo = read_manifest("manifests/robocall.csv").query("split == 'VAL'")
-heard = intent.read_transcripts(Path(args.root) / "transcripts/robocall_VAL.jsonl")
+robo = read_manifest("manifests/robocall.csv").query("split == @split")
+heard = intent.read_transcripts(Path(args.root) / f"transcripts/robocall_{split}.jsonl")
 for utt, dur in zip(robo["utt_id"], robo["duration_s"], strict=True):
     rows += [(utt, "robocall", "scam", f, intent.heard_by(heard[utt], f * dur)) for f in fracs]
-cc = read_manifest("manifests/callcenter_en.csv").query("split == 'VAL'")
+cc = read_manifest("manifests/callcenter_en.csv").query("split == @split")
 for utt, path, dur in zip(cc["utt_id"], cc["path"], cc["duration_s"], strict=True):
     words = intent.callcenter_words(Path(args.root) / path, max_s)
     dur = min(dur, max_s)
@@ -70,13 +76,14 @@ ev = pd.DataFrame(rows, columns=["utt_id", "dataset", "label", "frac", "text"])
 tfidf = intent.build_tfidf(cfg["tfidf"]).fit(x_train, y_train)
 ev["tfidf"] = tfidf.predict_proba(ev["text"])[:, 1]
 for name, tcfg in cfg["transformers"].items():
-    clf = intent.TextClassifier(str(out / name), tcfg["max_len"])
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    clf = intent.TextClassifier(str(Path(args.weights) / name), tcfg["max_len"], device)
     ev[name] = clf.predict_proba(ev["text"].tolist())
 
 models = ["tfidf", *cfg["transformers"]]
 scores = ev.melt(["utt_id", "dataset", "label", "frac"], models, "model", "score")
-Path("results").mkdir(exist_ok=True)
-scores.round(4).to_csv("results/intent_val.csv", index=False)
+Path(args.results).mkdir(exist_ok=True)
+scores.round(4).to_csv(Path(args.results) / f"intent_{split.lower()}.csv", index=False)
 
 # synthetic and real are reported separately, never averaged
 scores["set"] = scores["dataset"].map(lambda d: d if d in synthetic else "real")
