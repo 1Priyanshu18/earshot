@@ -7,7 +7,8 @@ The two scores are fused into one financial-scam score that raises an alert with
 **Headline:** time to first alert on real scam calls, and the false-alarm rate on real normal
 calls, measured by replaying calls as a live stream through a phone channel (8 kHz, G.711).
 
-Status: Phases 2 (voice), 3 (ASR + intent) and 4 (fusion + live evaluation) done; a demo is next.
+**Demo:** [huggingface.co/spaces/1Priyanshu18/earshot](https://huggingface.co/spaces/1Priyanshu18/earshot)
+(upload or record a call, or try one of three real robocalls).
 
 **Result (TEST, read once):** 92.8% of 1,022 real robocalls raise an alert, a median 5 s into
 the call, while 2.6% of 889 real normal calls ever alert.
@@ -133,6 +134,44 @@ Limitations:
 - Robocalls are recorded monologues and normal calls are conversations, so part of the gap is
   style, as in Phase 3.
 - Normal calls borrow their voice from In-the-Wild speakers, not from the callers themselves.
+- The voice branch is there for voice-cloning scams, where the words can sound harmless and only
+  the voice gives it away. No public labelled set of such calls exists, so that case is untested:
+  on the robocalls I have, the scripts already give the scam away and voice adds little.
+
+## Demo (Phase 5)
+
+The [Space](https://huggingface.co/spaces/1Priyanshu18/earshot) replays a recording through the
+same code as the evaluation (`src/earshot/demo.py` calls `stream.py`), with the weights and
+threshold locked on VAL (`results/fusion.yaml`). Whisper runs on CPU; the voice and intent
+models run on a shared ZeroGPU slot. Only the first 60 s of a recording are used. The fine-tuned
+intent model is public at
+[1Priyanshu18/earshot-intent-modernbert](https://huggingface.co/1Priyanshu18/earshot-intent-modernbert).
+
+The result shows three scores next to the verdict:
+- **Scam intent score:** ModernBERT's probability for the transcript so far.
+- **AI voice score:** the voice score turned into a probability by a one-variable logistic fit
+  on In-the-Wild VAL clips (phone channel). 50% sits at a voice score of -2.59.
+- **Fused scam score:** the fused score rescaled so the locked alert threshold (0.963) sits at
+  50%. It is the same decision, made easier to read: above 50% means "potential scam".
+
+The chart shows that scam risk over the call, with a red "potential scam" and a green "looks
+safe" zone, and below it the two signals behind it.
+
+The examples illustrate the four cases: AI or real voice, with or without scam intent. The scam
+cases are TEST robocalls of up to 60 s; the no-scam cases are ASVspoof 2019 TEST clips (ODC-By)
+of read news sentences, 6 s or longer. Robocalls have no voice labels, so their case comes from
+the model's own reading. The picks follow a fixed rule: rank by call length (robocalls) or voice
+score (ASVspoof), start at fixed quantiles, and take the nearest clip whose readings match its
+case clearly. That means an AI voice score of at least 80% or at most 20%, scam intent of at
+least 80% (scam) or under 50% (no scam), the matching verdict, and no caller announcing itself
+as a bot. So the examples show the cases; the TEST tables show how often the model gets them
+right. Two things came up while picking:
+- One robocall that says "I am an artificial intelligent notification bot" reads as a real
+  voice (1% AI). Good synthetic voices can fool the voice model.
+- On short read news sentences, which are not calls, the intent model often gives high scam
+  scores: 5 of 11 candidates scored above 50%. It was trained on call dialogues.
+
+The Space has no CallCenterEN content.
 
 Score files are in `results/`; every run writes its config, seed and git SHA. CallCenterEN
 transcripts are CC BY-NC, so only scores and call IDs are committed, never text.

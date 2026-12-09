@@ -64,20 +64,56 @@ def replay(x, words, models, locked):
     return df, None if np.isnan(alert) else float(alert)
 
 
-def plot_call(df, threshold, alert, title):
-    fig, (top, bottom) = plt.subplots(2, 1, sharex=True, figsize=(7, 4.5))
-    top.plot(df["t"], df["voice"], color="tab:purple")
-    top.axhline(0, color="grey", lw=0.8, ls=":")
-    top.set_ylabel("voice score\n(mean so far)")
-    top.set_title(title)
-    bottom.plot(df["t"], df["intent"], color="tab:orange", label="intent (latest transcript)")
-    bottom.plot(df["t"], df["fused"], color="tab:blue", label="fused")
-    bottom.axhline(threshold, color="tab:red", lw=0.8, ls="--", label="alert threshold (VAL)")
+# P(AI voice) from the voice score: logistic fit on In-the-Wild VAL clips, phone channel
+AI_VOICE_COEF, AI_VOICE_INTERCEPT = -2.0545, -5.3281
+
+
+def ai_voice(voice):
+    return 1 / (1 + np.exp(-(AI_VOICE_COEF * voice + AI_VOICE_INTERCEPT)))
+
+
+def scam_risk(fused, threshold):
+    """The fused score rescaled so the alert threshold sits at 50%, for display."""
+    odds = (fused / (1 - fused)) / (threshold / (1 - threshold))
+    return odds / (1 + odds)
+
+
+def plot_call(df, threshold, alert, words_from_s):
+    """Scam risk over the call, and the two signals behind it, for a non-technical reader."""
+    t = df["t"]
+    risk = 100 * scam_risk(df["fused"], threshold)
+    fig, (top, bottom) = plt.subplots(
+        2, 1, sharex=True, figsize=(8, 5.5), gridspec_kw={"height_ratios": [3, 2]}
+    )
+    top.axhspan(50, 100, color="#fde2e1")
+    top.axhspan(0, 50, color="#e3f4e6")
+    for y, label, color in [(0.95, "Potential scam", "#b42318"), (0.05, "Looks safe", "#1a7f37")]:
+        va = "top" if y > 0.5 else "bottom"
+        top.text(0.99, y, label, transform=top.transAxes, ha="right", va=va, color=color)
+    top.plot(t, risk, color="black", lw=2)
     if alert is not None:
-        bottom.axvline(alert, color="tab:red", lw=1.5, label=f"alert at {alert:.0f} s")
-    bottom.set_ylim(0, 1.05)
-    bottom.set_xlabel("seconds into the call")
-    bottom.set_ylabel("score")
-    bottom.legend(loc="lower right", fontsize=8)
+        top.axvline(alert, color="#b42318", lw=1.5)
+        top.annotate(
+            f"Potential scam detected at {alert:.0f} s",
+            (alert, 50),
+            xytext=(6, 10),
+            textcoords="offset points",
+            color="#b42318",
+            fontweight="bold",
+        )
+    top.set_ylim(0, 100)
+    top.set_ylabel("Scam risk (%)")
+    top.set_title("How risky does the call look, second by second?", loc="left")
+
+    words = df["intent"].where(t >= words_from_s)  # before the first check nothing was heard
+    bottom.plot(t, 100 * words, color="#e8710a", lw=2, label="Scam intent in the words")
+    bottom.plot(t, 100 * ai_voice(df["voice"]), color="#7b3fe4", lw=2, label="AI-sounding voice")
+    bottom.set_ylim(0, 105)
+    bottom.set_ylabel("Score (%)")
+    bottom.set_xlabel("Seconds into the call")
+    bottom.set_title("What Earshot is listening to", loc="left")
+    bottom.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), frameon=False)
+    for ax in (top, bottom):
+        ax.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     return fig

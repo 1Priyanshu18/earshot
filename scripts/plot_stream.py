@@ -13,8 +13,8 @@ df = pd.read_csv("results/stream_robocall_test.csv")
 alerts = pd.read_csv("results/alerts_test.csv").set_index("utt_id")["first_alert_s"]
 length = df.groupby("utt_id")["t"].max().sort_values()
 utt = length.index[len(length) // 2]  # not hand-picked: the call of median length
-title = "A TEST robocall replayed live (higher voice score = more human)"
-plot_call(df[df["utt_id"] == utt], threshold(locked), alerts[utt], title).savefig(
+call = df[df["utt_id"] == utt]
+plot_call(call, threshold(locked), alerts[utt], locked["config"]["intent_hop_s"]).savefig(
     "results/stream_example_test.png", dpi=150
 )
 print(f"{utt}: alert at {alerts[utt]} s, wrote results/stream_example_test.png")
