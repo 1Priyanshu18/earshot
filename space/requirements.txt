@@ -1,2 +1,2 @@
 torch
-earshot[demo,intent] @ git+https://github.com/1Priyanshu18/earshot@e009958
+earshot[demo,intent] @ git+https://github.com/1Priyanshu18/earshot@69198b8
